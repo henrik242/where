@@ -1,13 +1,7 @@
 # Where? Server
 
-Backend component for the Where? Android navigation app. Provides live tracking visualization on a web interface.
-
-## Features
-
-- **Live tracking** - Real-time location updates via WebSocket
-- **Client filtering** - Show only specific client IDs
-- **Historical tracks** - View tracks from the last 24 hours
-- **Auto-sync** - Tracks sync even when online tracking is enabled mid-session
+Backend for the Where? apps, running on Bun: live tracking with a web viewer, shared points, the
+offline places lookup, and the Strava OAuth redirect.
 
 ## API Endpoints
 
@@ -24,6 +18,16 @@ Backend component for the Where? Android navigation app. Provides live tracking 
 - `POST /api/tracks/:trackId/points` - Add point to track (204)
 - `PUT /api/tracks/:trackId/stop` - Stop a track (204)
 - `DELETE /api/tracks/:trackId` - Delete a track
+- `GET /api/tracks/viewers/:clientId` - Number of people following a client: `{"viewers": n}`
+
+### Shared points
+
+- `POST /api/points` - Share a named point while live-tracking
+- `DELETE /api/points/:pointId` - Remove one; all of a user's points go when their last active track stops
+
+### Strava
+
+- `GET /api/strava/redirect` - OAuth callback; 302 to `where://strava/connected` with the query kept
 
 ### Places
 
@@ -69,7 +73,9 @@ PLACES_BBOX=10.6,59.85,10.9,60.0 bun run places:build
 
 ### WebSocket
 
-- `WS /ws` - WebSocket connection for live updates
+- `WS /ws` - Live track, point and viewer updates
+
+All POST/PUT/DELETE requests need an HMAC-SHA256 signature in `X-Signature`, keyed by `TRACKING_HINT`.
 
 ## Usage
 
@@ -82,43 +88,35 @@ By default, no tracks are shown. You must either:
 
 Toggle "Show historical (24h)" checkbox to include stopped tracks.
 
-**Note:** Admin will NOT work unless `ADMIN_KEY` environment variable is explicitly set when starting the server.
+Admin access only works when `ADMIN_KEY` is set.
 
 ### Environment Variables
 
 ```bash
-TRACKING_HINT=your-secret  # Required for HMAC verification
-ADMIN_KEY=your-secret-key         # Optional - for admin access to view all tracks
+TRACKING_HINT=your-secret          # Required; requests are rejected without it
+ADMIN_KEY=your-secret-key          # Optional; admin access to all tracks
 ANDROID_CERT_SHA256=AB:CD:...     # Optional - app signing cert SHA-256(s), comma-separated, for Android App Links
 PORT=3000                          # Default: 3000
 PLACES_DB=./places/places.sqlite   # Default; built by scripts/update-places.sh
 PLACES_RATE_LIMIT=120              # Default; /api/places requests per client IP per minute
 ```
 
-**Important:** `TRACKING_HINT` must be set or all tracking requests will be rejected.
+## Development
 
-## Setup
+On macOS, `brew install sqlite`: `bunfig.toml` preloads it instead of Apple's system SQLite, which
+breaks open handles when a database file is replaced.
 
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
+```bash
+cp .env.example .env    # set TRACKING_HINT, e.g. from: openssl rand -base64 32
+bun install
+bun run dev             # http://localhost:3000
+bun test
+bun run typecheck       # server and client, separate tsconfigs enforce the boundary
+```
 
-2. Generate a secret key:
-   ```bash
-   openssl rand -base64 32
-   ```
+`TRACKING_HINT` must match the one in the app builds' `local.properties`.
 
-3. Edit `.env` and set `TRACKING_HINT` to the generated key
-
-4. Start the server:
-   ```bash
-   bun run dev
-   ```
-
-The same secret must be configured in the Android app build.
-
-**Note:** The client TypeScript (`src/client/app.ts`) is built to `src/client/app.js`, and maplibre-gl is
+The client TypeScript (`src/client/app.ts`) is built to `src/client/app.js`, and maplibre-gl is
 copied from `node_modules` into `src/client/vendor/`. Both are gitignored. `bun run dev` builds them on
 start, but `--hot` only reloads the server, so rerun `bun run build` after editing `src/client/app.ts`.
 
@@ -133,25 +131,6 @@ tests/        # Unit + integration tests (run on Bun)
 ```
 
 A file's location tells you where it runs. `src/server/` may import from `src/shared/` but never from `src/client/` (and vice versa). Static assets live alongside the client TypeScript that consumes them; `app.js` is built next to `app.ts` and gitignored.
-
-## Development
-
-On macOS, `brew install sqlite`: `bunfig.toml` preloads it instead of Apple's system SQLite, which breaks open handles when a database file is replaced.
-
-```bash
-# Install dependencies
-bun install
-
-# Run web
-bun run dev
-
-# The web will start on http://localhost:3000
-
-# Type-check both server and client (separate tsconfigs enforce the boundary)
-bun run typecheck
-```
-
-**Note:** All POST/PUT requests require HMAC-SHA256 signatures in the `X-Signature` header. See `.env.example` for setup.
 
 ## Deployment
 
@@ -183,33 +162,6 @@ The `PathModified=` path in `where-server.path` must match the stamp path touche
 the workflow's `SCRIPT_AFTER` (`$REMOTE_TARGET/.deploy.stamp`). No sudo is needed at
 deploy time; the restart runs inside the system manager, triggered by the stamp.
 
-## Build Artifacts
+## Data format
 
-The build process generates:
-- `src/client/app.js` - Compiled TypeScript client code (gitignored, built by GHA)
-
-## Data Format
-
-### Track Point
-```json
-{
-  "lat": 59.9139,
-  "lon": 10.7522,
-  "timestamp": 1704297600000,
-  "altitude": 100.5,
-  "accuracy": 10.0
-}
-```
-
-### Track
-```json
-{
-  "id": "uuid",
-  "userId": "user-id",
-  "name": "Morning Run",
-  "points": [...],
-  "startTime": 1704297600000,
-  "endTime": 1704301200000,
-  "isActive": false
-}
-```
+Tracks and points are typed in [`src/shared/types.ts`](src/shared/types.ts).
