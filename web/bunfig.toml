@@ -1,0 +1,4 @@
+preload = ["./src/server/sqliteLib.ts"]
+
+[test]
+preload = ["./src/server/sqliteLib.ts"]
