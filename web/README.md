@@ -136,6 +136,8 @@ A file's location tells you where it runs. `src/server/` may import from `src/sh
 
 ## Development
 
+On macOS, `brew install sqlite`: `bunfig.toml` preloads it instead of Apple's system SQLite, which breaks open handles when a database file is replaced.
+
 ```bash
 # Install dependencies
 bun install
