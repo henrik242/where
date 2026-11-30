@@ -104,8 +104,8 @@ PLACES_RATE_LIMIT=120              # Default; /api/places requests per client IP
 
 ## Development
 
-On macOS, `brew install sqlite`: `bunfig.toml` preloads it instead of Apple's system SQLite, which
-breaks open handles when a database file is replaced.
+On macOS, `brew install sqlite` first: `bunfig.toml` preloads it instead of Apple's system SQLite,
+which breaks open handles when a database file is replaced, and nothing starts without it.
 
 ```bash
 cp .env.example .env    # set TRACKING_HINT, e.g. from: openssl rand -base64 32

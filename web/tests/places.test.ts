@@ -15,7 +15,6 @@ import { decodeGeometry, encodeGeometry, type PlaceMeta } from '../src/server/pl
 import { containsPoint, distanceMeters, type Polygon, type Ring } from '../src/server/places/geometry';
 import { PlaceIndex, ReloadingPlaceIndex, type PlaceLookup } from '../src/server/places/lookup';
 import { readJson } from './helpers';
-import { reliableSqlite } from '../src/server/sqliteLib';
 
 const WEB_DIR = `${import.meta.dir}/..`;
 
@@ -395,8 +394,7 @@ describe('ReloadingPlaceIndex', () => {
     expect(places.lookup('water', 59.85, 10.65)).toEqual({ name: 'Nyvannet' });
   });
 
-  // Apple's system SQLite fails the old handle once the file is replaced; brew install sqlite.
-  test.skipIf(!reliableSqlite).each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
+  test.each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
     const logs = silenceLogs();
     const path = `${dir}/c-${kind}.sqlite`;
     const places = reloader(path);
