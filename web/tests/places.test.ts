@@ -393,7 +393,8 @@ describe('ReloadingPlaceIndex', () => {
     logs.restore();
   });
 
-  test.each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
+  // macOS system SQLite fails open handles with SQLITE_IOERR_VNODE once the path points at a new file.
+  test.skipIf(process.platform === 'darwin').each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
     const logs = silenceLogs();
     const path = `${dir}/c-${kind}.sqlite`;
     const places = reloader(path);
