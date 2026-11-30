@@ -28,7 +28,7 @@
   ],
   "devDependencies": {
     "@types/bun": "latest",
-    "maplibre-gl": "6.16.0",
+    "maplibre-gl": "6.20.0",
     "typescript": "^7.0.2"
   }
 }
