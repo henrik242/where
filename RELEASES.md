@@ -8,8 +8,10 @@ tag dates.
 
 [diff](https://github.com/henrik242/where/compare/v697...main)
 
-- Internal: release tests run in parallel and the iOS build fits the runner's memory; no
-  user-facing changes.
+- Android: the app opens when installed outside Google Play, e.g. from Aurora Store.
+- Strava routes and accounts keep working as Strava moves to 64-bit ids.
+- Internal: dependency updates, Xcode 27 builds, parallel release tests, and an iOS build that
+  fits the runner's memory.
 
 ## v697 (2026-11-02)
 

@@ -60,70 +60,27 @@ Requires Android 13 (API 33) or newer.
 
 ### iOS app
 
+Requires iOS 16 or newer.
+
 1. Set up `local.properties` as above (the shared module build needs it)
 2. Build the shared framework: `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64`
 3. Open `iosApp/Where.xcodeproj` in Xcode
 4. Wait for Xcode to fetch MapLibre via SPM on first open
 5. Select an iPhone simulator and press Run (Cmd+R)
 
-The Gradle build phase in Xcode (`embedAndSignAppleFrameworkForXcode`) compiles the shared Kotlin framework automatically, so after the initial setup you can iterate from Xcode directly.
-
-To verify just the shared framework without Xcode:
-
-```
-./gradlew :shared:linkDebugFrameworkIosSimulatorArm64   # simulator
-./gradlew :shared:linkDebugFrameworkIosArm64            # device
-```
+Xcode's Gradle build phase (`embedAndSignAppleFrameworkForXcode`) rebuilds the shared framework, so after setup you can iterate from Xcode. For a device framework without Xcode: `./gradlew :shared:linkDebugFrameworkIosArm64`. Crash symbol uploads are covered in [docs/ios-crashlytics.md](docs/ios-crashlytics.md).
 
 ### Desktop app (macOS)
 
 A map viewer that also follows live online tracks; it has no GPS, so it does not record or share its
-own position. The map renders through the Java FFM API, which needs a JDK 25 (the Gradle toolchain
-fetches BellSoft Liberica 25). See [docs/release-desktop.md](docs/release-desktop.md) for signing.
+own position. Needs JDK 25, which the Gradle toolchain downloads. See
+[docs/release-desktop.md](docs/release-desktop.md) for signing and releases.
 
 1. Set up `local.properties` as above (the shared module build needs it)
 2. Run it: `./gradlew :desktop:run`
 3. Build an unsigned DMG: `./gradlew :desktop:packageDmg` (output under `desktop/build/compose/binaries/main/dmg/`)
 
 Data lives in `~/.where` (database, preferences, map cache).
-
-Crashlytics needs a build's dSYM to turn addresses into function names. Releases handle this in two
-places: the `Upload Crashlytics dSYMs` build phase in `Where.xcodeproj` runs on every Release build,
-and `fastlane ios build` uploads the dSYM gym produced. The shared Kotlin framework is static, so
-Kotlin/Native frames live in the app's own dSYM — there is no separate framework dSYM to upload.
-
-To check what actually arrived: Firebase console > Crashlytics > gear icon > **dSYMs**, which lists
-uploaded UUIDs and flags versions with missing symbols.
-
-#### Re-uploading a dSYM
-
-Release CI keeps the dSYM in the `release-ipa` workflow artifact for 90 days, so a recent build's
-symbols can be re-uploaded by hand if the automatic upload failed. Open `iosApp/Where.xcodeproj` in
-Xcode once first, so SPM resolves the package and the `upload-symbols` path below exists:
-
-```
-DD=$(ls -d ~/Library/Developer/Xcode/DerivedData/Where-* | head -1)
-"$DD/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols" \
-  -gsp iosApp/Where/GoogleService-Info.plist -p ios <path to the unzipped .dSYM>
-```
-
-Dragging the `.dSYM` onto the Firebase console dSYMs page does the same thing. Symbolication is
-retroactive: crashes already collected for that build redraw with real frames a few minutes later.
-
-#### Builds released before this automation
-
-Their dSYM is usually gone for good. App Store Connect only offers a dSYM download for builds
-submitted **with bitcode**, which Xcode dropped in 14 — there is no *Download dSYM* under Build
-Metadata for a modern build, because Apple ships the binary as archived and has no dSYM of its own
-to hand back. `uploadSymbols: true` sends symbols *to* Apple; it does not get them back. For a CI
-release the only copy lived on the runner and went away with it.
-
-Two things still work without a dSYM:
-
-- **Xcode > Window > Organizer > Crashes** shows App Store crashes symbolicated by Apple, using the
-  symbols submission already sent. Independent of Crashlytics, and covers builds from before this.
-- **Reproduce it on a local build.** A crash you can trigger is worth more than a symbolicated
-  report: running the same commit from Xcode gives a live stack plus the exception message.
 
 ### Web server
 

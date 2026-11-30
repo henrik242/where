@@ -1,1 +1,1 @@
-Forbedringer bak kulissene i hvordan oppdateringer bygges.
+Android: installering fra Aurora Store virker. Strava-kompatibilitet fikset.
