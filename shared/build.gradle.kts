@@ -132,7 +132,9 @@ kotlin {
 
     android {
         namespace = "no.synth.where.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 33
 
         compilerOptions {

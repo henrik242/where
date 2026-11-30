@@ -34,7 +34,9 @@ val gitShortSha = providers.exec {
 
 android {
     namespace = "no.synth.where"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     signingConfigs {
         getByName("debug") {

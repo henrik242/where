@@ -1,6 +1,6 @@
 [versions]
 activityCompose = "1.13.0"
-agp = "9.5.2"
+agp = "9.5.3"
 # Must stay on the same compose train as composeBom. Overrides the androidx material3
 # 1.5.0-alpha22 that composeMaterial3 pulls in on android.
 androidxMaterial3 = "1.5.0"
@@ -9,7 +9,7 @@ browser = "1.10.0"
 # Component versions from https://github.com/JetBrains/compose-multiplatform/releases
 composeMultiplatform = "1.12.2"
 composeMaterial3 = "1.12.0-alpha03" # see release notes for matching version
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 core = "1.7.0"
 coreKtx = "1.19.1"
 crashlyticsPlugin = "3.0.8"
@@ -26,7 +26,7 @@ kmpZip = "2.1.0"
 kotlin = "2.4.21"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
-ktor = "3.6.1"
+ktor = "3.6.2"
 lifecycleRuntimeCompose = "2.11.1"
 maplibreCompose = "0.20.0"
 material = "1.14.0"
