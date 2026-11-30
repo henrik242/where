@@ -4,7 +4,7 @@ import no.synth.where.data.geo.LatLng
 
 /**
  * Drops GPS fixes implying an impossible speed since the last accepted point — teleport outliers a
- * bad fix produces even when its accuracy looks fine (platform code already filters poor accuracy).
+ * bad fix produces even when its accuracy looks fine ([TrackRepository.recordFix] filters poor accuracy).
  * Anchors on the whole location stream regardless of recording, so track and live share agree.
  * Self-heals a stale anchor: a large time gap makes a far point plausible, and
  * [maxConsecutiveRejects] rejects in a row force a re-anchor (guards against a bad first fix).

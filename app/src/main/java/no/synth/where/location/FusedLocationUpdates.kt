@@ -49,6 +49,14 @@ private fun fusedFlow(context: Context, intervalMs: Long): Flow<Location> = call
     awaitClose { client.removeLocationUpdates(callback) }
 }
 
+/** Requests GPS-only updates for [listener]; false when the device has no GPS provider. */
+@SuppressLint("MissingPermission")
+fun LocationManager.requestGpsUpdates(intervalMs: Long, minDistanceM: Float, listener: LocationListener): Boolean {
+    if (LocationManager.GPS_PROVIDER !in allProviders) return false
+    requestLocationUpdates(LocationManager.GPS_PROVIDER, intervalMs, minDistanceM, listener, Looper.getMainLooper())
+    return true
+}
+
 @SuppressLint("MissingPermission")
 private fun platformFlow(context: Context, intervalMs: Long): Flow<Location> = callbackFlow {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager

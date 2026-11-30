@@ -101,27 +101,17 @@ class IosLocationTracker(
     @ObjCSignatureOverride
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val location = didUpdateLocations.lastOrNull() as? CLLocation ?: return
-        if (location.sourceInformation?.isSimulatedBySoftware() == true) return
-        if (location.horizontalAccuracy < 0 ||
-            location.horizontalAccuracy > MAX_ACCEPTABLE_ACCURACY_M
-        ) return
         val coordinate = location.coordinate.useContents {
             LatLng(latitude, longitude)
         }
-        if (!trackRepository.acceptFix(coordinate)) return
-        lastLocation = location
-
-        val altitude = if (location.verticalAccuracy >= 0) location.altitude else null
-        val accuracy = location.horizontalAccuracy.toFloat()
-
-        if (trackRepository.isRecording.value) {
-            trackRepository.addTrackPoint(
-                latLng = coordinate,
-                altitude = altitude,
-                accuracy = accuracy
-            )
-        }
-        coordinator.sendPoint(coordinate, altitude, accuracy)
+        val used = trackRepository.recordFix(
+            latLng = coordinate,
+            altitude = if (location.verticalAccuracy >= 0) location.altitude else null,
+            accuracyM = location.horizontalAccuracy,
+            isMock = location.sourceInformation?.isSimulatedBySoftware() == true,
+            share = coordinator::sendPoint,
+        )
+        if (used) lastLocation = location
     }
 
     @ObjCSignatureOverride
@@ -137,5 +127,3 @@ class IosLocationTracker(
         }
     }
 }
-
-private const val MAX_ACCEPTABLE_ACCURACY_M = 50.0

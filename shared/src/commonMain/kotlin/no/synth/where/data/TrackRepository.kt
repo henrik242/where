@@ -237,6 +237,26 @@ class TrackRepository(filesDir: PlatformFile, private val trackDao: TrackDao) {
      */
     fun acceptFix(latLng: LatLng): Boolean = jumpFilter.accept(latLng, currentTimeMillis())
 
+    /**
+     * One platform fix: dropped if simulated, without accuracy ([accuracyM] null or negative),
+     * less accurate than [MAX_FIX_ACCURACY_M] or a jump; otherwise recorded and passed to [share].
+     * Returns whether it was used.
+     */
+    fun recordFix(
+        latLng: LatLng,
+        altitude: Double?,
+        accuracyM: Double?,
+        isMock: Boolean,
+        share: (LatLng, Double?, Float?) -> Unit,
+    ): Boolean {
+        if (isMock || accuracyM == null || accuracyM !in 0.0..MAX_FIX_ACCURACY_M) return false
+        if (!acceptFix(latLng)) return false
+        val accuracy = accuracyM.toFloat()
+        addTrackPoint(latLng, altitude, accuracy)
+        share(latLng, altitude, accuracy)
+        return true
+    }
+
     fun addTrackPoint(latLng: LatLng, altitude: Double? = null, accuracy: Float? = null) {
         val current = currentTrack.value ?: return
         val point = TrackPoint(
@@ -626,3 +646,6 @@ class TrackRepository(filesDir: PlatformFile, private val trackDao: TrackDao) {
         saveTrack(track)
     }
 }
+
+/** Fixes less accurate than this, in metres, are neither recorded nor shared. */
+const val MAX_FIX_ACCURACY_M = 50.0

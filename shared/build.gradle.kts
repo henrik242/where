@@ -194,7 +194,6 @@ kotlin {
             implementation(libs.androidx.material3)
             api(libs.ktor.client.okhttp)
             api(libs.timber)
-            implementation(libs.play.services.location)
             api(project.dependencies.platform(libs.firebase.bom))
             api(libs.firebase.crashlytics)
             // Captures native (maplibre-native) crashes, which the JVM reporter misses.
