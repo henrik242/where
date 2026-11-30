@@ -42,6 +42,7 @@ import no.synth.where.data.navigation.NavigationNotificationContent
 import no.synth.where.data.navigation.TrackNavigator
 import no.synth.where.data.navigation.toNotificationContent
 import no.synth.where.location.playServicesAvailable
+import no.synth.where.location.requestGpsUpdates
 import no.synth.where.util.Logger
 import no.synth.where.util.RemainingTime
 import no.synth.where.util.currentTimeMillis
@@ -95,24 +96,18 @@ class LocationTrackingService : Service() {
     }
 
     private fun onLocation(location: Location) {
-        if (location.isMock) return
-        if (!location.hasAccuracy() || location.accuracy > MAX_ACCEPTABLE_ACCURACY_M) return
-
         val latLng = LatLng(location.latitude, location.longitude)
-        if (!trackRepository.acceptFix(latLng)) return
-
-        val altitude = if (location.hasAltitude()) location.altitude else null
-        val accuracy = location.accuracy
-
-        trackRepository.addTrackPoint(
+        val used = trackRepository.recordFix(
             latLng = latLng,
-            altitude = altitude,
-            accuracy = accuracy
+            altitude = if (location.hasAltitude()) location.altitude else null,
+            accuracyM = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
+            isMock = location.isMock,
+            share = coordinator::sendPoint,
         )
+        if (!used) return
         trackRepository.navigation.value?.let { session ->
             trackRepository.updateNavigationProgress(navigatorFor(session).progressAt(latLng))
         }
-        coordinator.sendPoint(latLng, altitude, accuracy)
     }
 
     private val locationCallback = object : LocationCallback() {
@@ -217,18 +212,10 @@ class LocationTrackingService : Service() {
 
         val fused = fusedLocationClient
         if (fused == null) {
-            // GPS only: network fixes rarely pass MAX_ACCEPTABLE_ACCURACY_M.
-            if (LocationManager.GPS_PROVIDER !in locationManager.allProviders) {
+            // GPS only: network fixes rarely pass MAX_FIX_ACCURACY_M.
+            if (!locationManager.requestGpsUpdates(LOCATION_UPDATE_INTERVAL, MIN_UPDATE_DISTANCE_METERS, platformListener)) {
                 Logger.w("No GPS provider and no Play Services; location unavailable")
-                return
             }
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                LOCATION_UPDATE_INTERVAL,
-                MIN_UPDATE_DISTANCE_METERS,
-                platformListener,
-                Looper.getMainLooper()
-            )
             return
         }
 
@@ -394,7 +381,6 @@ class LocationTrackingService : Service() {
         private const val LOCATION_UPDATE_INTERVAL = 2000L
         private const val FASTEST_UPDATE_INTERVAL = 1000L
         private const val MIN_UPDATE_DISTANCE_METERS = 1f
-        private const val MAX_ACCEPTABLE_ACCURACY_M = 50f
         private const val NOTIFICATION_TICK_INTERVAL = 30_000L
         private const val ACTION_STOP_SHARING = "no.synth.where.action.STOP_SHARING"
         private const val ACTION_STOP_RECORDING = "no.synth.where.action.STOP_RECORDING"
