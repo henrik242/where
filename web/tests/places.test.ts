@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll, afterAll, afterEach, spyOn } from 'bun:test';
+import { describe, test, expect, beforeAll, afterAll, afterEach, mock, spyOn } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { decodeGeometry, encodeGeometry, type PlaceMeta } from '../src/server/pl
 import { containsPoint, distanceMeters, type Polygon, type Ring } from '../src/server/places/geometry';
 import { PlaceIndex, ReloadingPlaceIndex, type PlaceLookup } from '../src/server/places/lookup';
 import { readJson } from './helpers';
+import { reliableSqlite } from '../src/server/sqliteLib';
 
 const WEB_DIR = `${import.meta.dir}/..`;
 
@@ -329,7 +330,10 @@ describe('ReloadingPlaceIndex', () => {
   beforeAll(async () => {
     dir = await mkdtemp(`${tmpdir()}/places-test-`);
   });
-  afterEach(() => reloaders.splice(0).forEach(r => r.close()));
+  afterEach(() => {
+    reloaders.splice(0).forEach(r => r.close());
+    mock.restore();
+  });
   afterAll(async () => {
     await rm(dir, { recursive: true, force: true });
   });
@@ -367,8 +371,8 @@ describe('ReloadingPlaceIndex', () => {
 
   const silenceLogs = () => {
     const error = spyOn(console, 'error').mockImplementation(() => {});
-    const log = spyOn(console, 'log').mockImplementation(() => {});
-    return { error, restore: () => { error.mockRestore(); log.mockRestore(); } };
+    spyOn(console, 'log').mockImplementation(() => {});
+    return { error };
   };
 
   test('unavailable until the file exists, then loads it', async () => {
@@ -379,7 +383,6 @@ describe('ReloadingPlaceIndex', () => {
     expect(places.describe()).toContain('missing');
     await writeIndex(path, [lake]);
     expect(places.lookup('water', 59.85, 10.65)).toEqual({ name: 'Storvannet' });
-    logs.restore();
   });
 
   test('picks up a replaced file immediately', async () => {
@@ -390,10 +393,10 @@ describe('ReloadingPlaceIndex', () => {
     expect(places.lookup('water', 59.85, 10.65)).toEqual({ name: 'Storvannet' });
     await writeIndex(path, [{ ...lake, name: 'Nyvannet' }]);
     expect(places.lookup('water', 59.85, 10.65)).toEqual({ name: 'Nyvannet' });
-    logs.restore();
   });
 
-  test.each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
+  // Apple's system SQLite fails the old handle once the file is replaced; brew install sqlite.
+  test.skipIf(!reliableSqlite).each(['text', 'no-tables'] as const)('keeps the working index when a %s replacement fails', async kind => {
     const logs = silenceLogs();
     const path = `${dir}/c-${kind}.sqlite`;
     const places = reloader(path);
@@ -405,7 +408,6 @@ describe('ReloadingPlaceIndex', () => {
     // Not retried until the file changes again
     places.lookup('water', 59.85, 10.65);
     expect(logs.error).toHaveBeenCalledTimes(1);
-    logs.restore();
   });
 
   test('stays unavailable when the first file is broken', async () => {
@@ -414,7 +416,6 @@ describe('ReloadingPlaceIndex', () => {
     await writeBroken(path, 'text');
     expect(reloader(path).lookup('water', 59.85, 10.65)).toBe('unavailable');
     expect(logs.error).toHaveBeenCalled();
-    logs.restore();
   });
 });
 

@@ -253,7 +253,7 @@ jobs:
       run: bundle exec fastlane ios build
 
     # Keep the dSYM alongside the IPA: without it a crash in this build can never be
-    # symbolicated after the fact. See "iOS crash reports" in README.md.
+    # symbolicated after the fact. See docs/ios-crashlytics.md.
     - name: Upload IPA and dSYMs
       if: always()
       uses: actions/upload-artifact@v7
