@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.combine
 import no.synth.where.WhereApplication
 import no.synth.where.data.PlaceSearchClient
 import no.synth.where.data.RulerPoint
@@ -37,8 +40,10 @@ import no.synth.where.data.RulerState
 import no.synth.where.data.Track
 import no.synth.where.data.TrackPoint
 import no.synth.where.data.geo.LatLng
+import no.synth.where.location.GpsKeepAlive
 import no.synth.where.location.androidCompassReadings
 import no.synth.where.location.fusedLocationFlow
+import no.synth.where.location.playServicesAvailable
 import no.synth.where.resources.Res
 import no.synth.where.resources.recording_snackbar
 import no.synth.where.service.LocationTrackingService
@@ -139,9 +144,31 @@ fun AndroidMapScreen(nav: MapScreenNavigation) {
             fusedLocationFlow(context).collect { loc ->
                 fix = LocationFix(
                     latLng = LatLng(loc.latitude, loc.longitude),
+                    timeMillis = loc.time,
                     speed = loc.takeIf { it.hasSpeed() }?.speed?.toDouble(),
                     course = loc.takeIf { it.hasBearing() }?.bearing?.toDouble(),
                 )
+            }
+        }
+    }
+
+    // Fused can leave GPS idle on a good-enough Wi-Fi/cell fix; keep the chip on while the map is
+    // visible. Not while the tracking service runs (its request does it) or without Play Services
+    // (the platform flow listens to GPS directly).
+    val trackingActive by remember {
+        combine(app.onlineTrackingCoordinator.shouldTrackLocation, app.trackRepository.navigation) { tracking, navigation ->
+            tracking || navigation != null
+        }
+    }.collectAsState(initial = false)
+    LaunchedEffect(hasLocationPermission, trackingActive) {
+        if (!hasLocationPermission || trackingActive || !playServicesAvailable(context)) return@LaunchedEffect
+        val keepAlive = GpsKeepAlive(context)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            keepAlive.start()
+            try {
+                awaitCancellation()
+            } finally {
+                keepAlive.stop()
             }
         }
     }

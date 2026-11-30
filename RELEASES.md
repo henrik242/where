@@ -11,6 +11,8 @@ tag dates.
 - Android: the app opens when installed outside Google Play, e.g. from Aurora Store, and
   recording, navigation and live sharing work on phones without Google Play Services.
 - Strava routes and accounts keep working as Strava moves to 64-bit ids.
+- The location dot turns grey when its position is more than 30 seconds old.
+- Android: the location dot keeps up better in forests and other poor-signal terrain.
 - Internal: dependency updates, Xcode 27 builds, parallel release tests, and an iOS build that
   fits the runner's memory.
 

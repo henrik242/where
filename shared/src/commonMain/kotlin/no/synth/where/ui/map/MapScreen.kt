@@ -54,6 +54,7 @@ import no.synth.where.ui.map.compose.WhereMapCallbacks
 import no.synth.where.ui.map.compose.WhereMapController
 import no.synth.where.ui.map.compose.WhereMapRenderData
 import no.synth.where.util.Logger
+import no.synth.where.util.currentTimeMillis
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -62,8 +63,11 @@ import kotlin.time.TimeSource
 
 private val COMPASS_RETRY_DELAY = 5.seconds
 
-/** A location fix: position, plus speed (m/s) and course over ground (degrees) when known. */
-data class LocationFix(val latLng: LatLng, val speed: Double? = null, val course: Double? = null)
+/** A location fix: position, when it was taken (epoch millis), and speed (m/s) and course (degrees) when known. */
+data class LocationFix(val latLng: LatLng, val timeMillis: Long, val speed: Double? = null, val course: Double? = null)
+
+/** A fix older than this greys out the location dot. */
+private const val STALE_FIX_MS = 30_000L
 
 /** Platform side of the map screen. The defaults are a GPS-less viewer (desktop). */
 class MapPlatform(
@@ -169,6 +173,15 @@ fun MapScreen(
     var cameraLon by rememberSaveable { mutableDoubleStateOf(10.0) }
     var cameraZoom by rememberSaveable { mutableDoubleStateOf(5.0) }
     val isLocating = hasLocationPermission && fix == null
+    var fixIsStale by remember { mutableStateOf(false) }
+    LaunchedEffect(fix) {
+        val age = fix?.let { currentTimeMillis() - it.timeMillis } ?: 0L
+        fixIsStale = age >= STALE_FIX_MS
+        if (fix != null && !fixIsStale) {
+            delay(STALE_FIX_MS - age)
+            fixIsStale = true
+        }
+    }
 
     // The navigated route in travel order (reversed when navigating in reverse): feeds the altitude
     // chart, its scrub marker and the route tap target. Keeps the session track's id, so tap routing
@@ -434,6 +447,7 @@ fun MapScreen(
         navRemainingGeoJson = navigationLayers?.remaining,
         navOffCourseGeoJson = navigationLayers?.offCourse,
         userLocation = fix?.latLng,
+        userLocationStale = fixIsStale,
         // Off while FOLLOW_HEADING steers by course: in a vehicle the compass disagrees with the map.
         userHeading = compassReading.takeUnless {
             cameraFollowMode == CameraFollowMode.FOLLOW_HEADING && headingSource != HeadingSource.COMPASS

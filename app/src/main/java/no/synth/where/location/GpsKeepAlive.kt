@@ -11,8 +11,8 @@ import androidx.core.content.ContextCompat
 import no.synth.where.util.Logger
 
 /**
- * Forces the GPS chip on while the map is visible. FusedLocationProviderClient —
- * even at HIGH_ACCURACY — can leave the GNSS hardware idle in low-signal terrain
+ * Forces the GPS chip on while the map is visible. FusedLocationProviderClient,
+ * even at HIGH_ACCURACY, can leave the GNSS hardware idle in low-signal terrain
  * when it judges Wi-Fi/cell-derived position is good enough; the result is stale
  * fixes in forests. Holding an active GPS_PROVIDER subscription keeps the chip
  * powered, which shortens TTFF for fused's own subscription and prevents the

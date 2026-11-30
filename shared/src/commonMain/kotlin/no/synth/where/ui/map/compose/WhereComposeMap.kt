@@ -141,6 +141,8 @@ data class WhereMapRenderData(
     val navRemainingGeoJson: String? = null,
     val navOffCourseGeoJson: String? = null,
     val userLocation: LatLng? = null,
+    /** Greys the location dot when its fix is old. */
+    val userLocationStale: Boolean = false,
     /** Compass reading for the cone on the location dot; null hides the cone. */
     val userHeading: CompassReading? = null,
 )
@@ -196,7 +198,7 @@ fun WhereComposeMap(
             SharedPointsLayers(data.friendSharedPointsGeoJson, "friend-shared-points")
             SearchResultLayers(data.searchResultsGeoJson, data.searchHighlightGeoJson)
             ElevationMarkerLayer(data.elevationMarkerGeoJson)
-            UserLocationLayer(data.userLocation, data.userHeading)
+            UserLocationLayer(data.userLocation, data.userLocationStale, data.userHeading)
         }
 
     DisposableEffect(Unit) {
@@ -722,7 +724,8 @@ private fun NavigationLayers(completedGeoJson: String?, remainingGeoJson: String
 }
 
 @Composable
-private fun UserLocationLayer(location: LatLng?, heading: CompassReading?) {
+private fun UserLocationLayer(location: LatLng?, stale: Boolean, heading: CompassReading?) {
+    val color = hexColorConst(if (stale) "#9E9E9E" else "#1E88E5")
     val geoJson =
         location?.let {
             """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[${it.longitude},${it.latitude}]}}]}"""
@@ -746,14 +749,14 @@ private fun UserLocationLayer(location: LatLng?, heading: CompassReading?) {
         id = "user-location-accuracy",
         source = source,
         radius = const(16.dp),
-        color = hexColorConst("#1E88E5"),
+        color = color,
         opacity = const(0.3f),
     )
     CircleLayer(
         id = "user-location-dot",
         source = source,
         radius = const(7.dp),
-        color = hexColorConst("#1E88E5"),
+        color = color,
         strokeWidth = const(2.dp),
         strokeColor = const(Color.White),
     )
