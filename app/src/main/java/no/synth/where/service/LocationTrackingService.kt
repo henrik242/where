@@ -42,14 +42,15 @@ import no.synth.where.data.navigation.NavigationNotificationContent
 import no.synth.where.data.navigation.TrackNavigator
 import no.synth.where.data.navigation.toNotificationContent
 import no.synth.where.location.playServicesAvailable
+import no.synth.where.util.Logger
 import no.synth.where.util.RemainingTime
 import no.synth.where.util.currentTimeMillis
 import no.synth.where.util.remainingTimeOf
 
 /**
  * Foreground service that owns the location stream (fused, or platform GPS without
- * Google Play Services) and the platform
- * notification while recording, navigating, or live-share is active. While
+ * Google Play Services) and the platform notification while recording, navigating,
+ * or live-share is active. While
  * navigating it also runs the [TrackNavigator] and publishes progress through
  * [no.synth.where.data.TrackRepository.navigationProgress], so navigation keeps
  * working when the app is backgrounded. Client lifecycle (creation, transitions
@@ -60,6 +61,7 @@ class LocationTrackingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Null without Google Play Services; platform GPS is used instead.
     private var fusedLocationClient: FusedLocationProviderClient? = null
+    private val locationManager by lazy { getSystemService(LocationManager::class.java) }
 
     private val app get() = applicationContext as WhereApplication
     private val trackRepository get() = app.trackRepository
@@ -216,8 +218,11 @@ class LocationTrackingService : Service() {
         val fused = fusedLocationClient
         if (fused == null) {
             // GPS only: network fixes rarely pass MAX_ACCEPTABLE_ACCURACY_M.
-            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-            manager.requestLocationUpdates(
+            if (LocationManager.GPS_PROVIDER !in locationManager.allProviders) {
+                Logger.w("No GPS provider and no Play Services; location unavailable")
+                return
+            }
+            locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
                 LOCATION_UPDATE_INTERVAL,
                 MIN_UPDATE_DISTANCE_METERS,
@@ -377,7 +382,7 @@ class LocationTrackingService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         fusedLocationClient?.removeLocationUpdates(locationCallback)
-        (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(platformListener)
+        locationManager.removeUpdates(platformListener)
         serviceScope.cancel()
     }
 

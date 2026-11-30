@@ -18,7 +18,8 @@ offline places lookup, and the Strava OAuth redirect.
 - `POST /api/tracks/:trackId/points` - Add point to track (204)
 - `PUT /api/tracks/:trackId/stop` - Stop a track (204)
 - `DELETE /api/tracks/:trackId` - Delete a track
-- `GET /api/tracks/viewers/:clientId` - Number of people following a client: `{"viewers": n}`
+- `GET /api/tracks/viewers/:clientId` - Number of people following a client: `{"viewers": n}`;
+  needs a matching `X-Client-Id` and an `X-Signature`
 
 ### Shared points
 
