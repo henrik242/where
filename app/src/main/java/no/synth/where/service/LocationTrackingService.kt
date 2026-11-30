@@ -10,6 +10,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -38,12 +41,14 @@ import no.synth.where.data.geo.LatLng
 import no.synth.where.data.navigation.NavigationNotificationContent
 import no.synth.where.data.navigation.TrackNavigator
 import no.synth.where.data.navigation.toNotificationContent
+import no.synth.where.location.playServicesAvailable
 import no.synth.where.util.RemainingTime
 import no.synth.where.util.currentTimeMillis
 import no.synth.where.util.remainingTimeOf
 
 /**
- * Foreground service that owns the fused-location stream and the platform
+ * Foreground service that owns the location stream (fused, or platform GPS without
+ * Google Play Services) and the platform
  * notification while recording, navigating, or live-share is active. While
  * navigating it also runs the [TrackNavigator] and publishes progress through
  * [no.synth.where.data.TrackRepository.navigationProgress], so navigation keeps
@@ -53,7 +58,8 @@ import no.synth.where.util.remainingTimeOf
  */
 class LocationTrackingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var fusedLocationClient: FusedLocationProviderClient
+    // Null without Google Play Services; platform GPS is used instead.
+    private var fusedLocationClient: FusedLocationProviderClient? = null
 
     private val app get() = applicationContext as WhereApplication
     private val trackRepository get() = app.trackRepository
@@ -72,7 +78,7 @@ class LocationTrackingService : Service() {
     }
 
     // Rebuilt when the session's track or direction changes. Only touched from
-    // onLocationResult (main looper), so no synchronization is needed.
+    // onLocation (main looper), so no synchronization is needed.
     private var navigator: TrackNavigator? = null
     private var navigatorSessionKey: Pair<String, Boolean>? = null
 
@@ -86,34 +92,40 @@ class LocationTrackingService : Service() {
         return built
     }
 
+    private fun onLocation(location: Location) {
+        if (location.isMock) return
+        if (!location.hasAccuracy() || location.accuracy > MAX_ACCEPTABLE_ACCURACY_M) return
+
+        val latLng = LatLng(location.latitude, location.longitude)
+        if (!trackRepository.acceptFix(latLng)) return
+
+        val altitude = if (location.hasAltitude()) location.altitude else null
+        val accuracy = location.accuracy
+
+        trackRepository.addTrackPoint(
+            latLng = latLng,
+            altitude = altitude,
+            accuracy = accuracy
+        )
+        trackRepository.navigation.value?.let { session ->
+            trackRepository.updateNavigationProgress(navigatorFor(session).progressAt(latLng))
+        }
+        coordinator.sendPoint(latLng, altitude, accuracy)
+    }
+
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            result.lastLocation?.let { location ->
-                if (location.isMock) return@let
-                if (!location.hasAccuracy() || location.accuracy > MAX_ACCEPTABLE_ACCURACY_M) return@let
-
-                val latLng = LatLng(location.latitude, location.longitude)
-                if (!trackRepository.acceptFix(latLng)) return@let
-
-                val altitude = if (location.hasAltitude()) location.altitude else null
-                val accuracy = location.accuracy
-
-                trackRepository.addTrackPoint(
-                    latLng = latLng,
-                    altitude = altitude,
-                    accuracy = accuracy
-                )
-                trackRepository.navigation.value?.let { session ->
-                    trackRepository.updateNavigationProgress(navigatorFor(session).progressAt(latLng))
-                }
-                coordinator.sendPoint(latLng, altitude, accuracy)
-            }
+            result.lastLocation?.let(::onLocation)
         }
     }
 
+    private val platformListener = LocationListener(::onLocation)
+
     override fun onCreate() {
         super.onCreate()
-        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        if (playServicesAvailable(this)) {
+            fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        }
         createNotificationChannel()
         observeNotificationState()
         observeNavigationProgress()
@@ -201,6 +213,20 @@ class LocationTrackingService : Service() {
     private fun startLocationUpdates() {
         if (!hasLocationPermission()) return
 
+        val fused = fusedLocationClient
+        if (fused == null) {
+            // GPS only: network fixes rarely pass MAX_ACCEPTABLE_ACCURACY_M.
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            manager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                LOCATION_UPDATE_INTERVAL,
+                MIN_UPDATE_DISTANCE_METERS,
+                platformListener,
+                Looper.getMainLooper()
+            )
+            return
+        }
+
         val locationRequest = LocationRequest.Builder(
             Priority.PRIORITY_HIGH_ACCURACY,
             LOCATION_UPDATE_INTERVAL
@@ -213,7 +239,7 @@ class LocationTrackingService : Service() {
             setGranularity(Granularity.GRANULARITY_FINE)
         }.build()
 
-        fusedLocationClient.requestLocationUpdates(
+        fused.requestLocationUpdates(
             locationRequest,
             locationCallback,
             Looper.getMainLooper()
@@ -350,7 +376,8 @@ class LocationTrackingService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        fusedLocationClient.removeLocationUpdates(locationCallback)
+        fusedLocationClient?.removeLocationUpdates(locationCallback)
+        (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(platformListener)
         serviceScope.cancel()
     }
 

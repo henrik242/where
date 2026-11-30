@@ -28,7 +28,7 @@ fun fusedLocationFlow(context: Context, intervalMs: Long = 2000L): Flow<Location
     if (playServicesAvailable(context)) fusedFlow(context, intervalMs)
     else platformFlow(context, intervalMs)
 
-private fun playServicesAvailable(context: Context): Boolean =
+fun playServicesAvailable(context: Context): Boolean =
     GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
 @SuppressLint("MissingPermission")
