@@ -22,6 +22,7 @@ import no.synth.where.ui.MapScreenNavigation
 import platform.CoreLocation.CLLocation
 import platform.Foundation.NSBundle
 import platform.Foundation.NSURL
+import platform.Foundation.timeIntervalSince1970
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -90,6 +91,7 @@ fun IosMapScreen(nav: MapScreenNavigation) {
             locationTracker.lastLocation?.let { loc ->
                 fix = LocationFix(
                     latLng = loc.toLatLng(),
+                    timeMillis = (loc.timestamp.timeIntervalSince1970 * 1000).toLong(),
                     speed = loc.speed.takeIf { it >= 0.0 },
                     course = loc.course.takeIf { it >= 0.0 },
                 )
