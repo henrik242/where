@@ -6,7 +6,14 @@ tag dates.
 
 ## Unreleased
 
-[diff](https://github.com/henrik242/where/compare/v697...main)
+[diff](https://github.com/henrik242/where/compare/v718...main)
+
+- Android: the map no longer crashes on Pixel 10 and 11 phones. It now draws with OpenGL ES, not
+  Vulkan.
+
+## v718 (2026-11-30)
+
+[diff](https://github.com/henrik242/where/compare/v697...v718)
 
 - Android: the app opens when installed outside Google Play, e.g. from Aurora Store, and
   recording, navigation and live sharing work on phones without Google Play Services.

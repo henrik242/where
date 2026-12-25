@@ -1,1 +1,1 @@
-Android: installering fra Aurora Store virker. Strava-kompatibilitet fikset.
+Android: fikset kartkrasj på Pixel 10 og 11.

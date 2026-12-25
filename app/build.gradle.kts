@@ -224,7 +224,7 @@ tasks.register("runDebug") {
 
 dependencies {
     implementation(project(":shared"))
-    runtimeOnly(libs.maplibre.compose.runtime.vulkan.android)
+    runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

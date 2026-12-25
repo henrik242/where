@@ -199,7 +199,7 @@ kotlin {
             // Captures native (maplibre-native) crashes, which the JVM reporter misses.
             api(libs.firebase.crashlytics.ndk)
             implementation(libs.sqldelight.android.driver)
-            runtimeOnly(libs.maplibre.compose.runtime.vulkan.android)
+            runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
