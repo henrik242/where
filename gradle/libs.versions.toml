@@ -30,7 +30,7 @@ ktor = "3.6.2"
 lifecycleRuntimeCompose = "2.11.1"
 maplibreCompose = "0.20.0"
 material = "1.14.0"
-mockk = "1.14.12"
+mockk = "1.14.13"
 # androidx patch of jetbrainsNavigation for the app module; bump the two together.
 navigationCompose = "2.10.2"
 playServicesLocation = "21.4.0"
