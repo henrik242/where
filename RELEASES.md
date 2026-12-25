@@ -10,6 +10,8 @@ tag dates.
 
 - Android: the map no longer crashes on Pixel 10 and 11 phones. It now draws with OpenGL ES, not
   Vulkan.
+- Internal: dependency updates, including maplibre-compose 0.21, Kotlin 2.5 and Compose
+  Multiplatform 1.13.
 
 ## v718 (2026-11-30)
 

@@ -66,7 +66,7 @@ class WhereMapController {
 
     /** WGS84 position under a screen point, for gesture→map hit resolution. Null if not attached. */
     fun screenToLatLng(offset: DpOffset): LatLng? =
-        state?.positionFromScreenLocation(offset)?.let { LatLng(it.latitude, it.longitude) }
+        state?.viewport?.positionFromScreenLocation(offset)?.let { LatLng(it.latitude, it.longitude) }
 
     /** Jump (no animation) so opening a point or search result lands immediately. */
     fun setCamera(latitude: Double, longitude: Double, zoom: Double) {
@@ -126,7 +126,8 @@ class WhereMapController {
                     east = bounds.east,
                     north = bounds.north,
                 )
-            val fitted = s.cameraForBounds(box, CameraFit(fitPadding = DEFAULT_FIT_PADDING))
+            // Null when the padding leaves no room to fit: keep the camera.
+            val fitted = s.cameraForBounds(box, CameraFit(fitPadding = DEFAULT_FIT_PADDING)) ?: return@launch
             val clamped =
                 if (maxZoom != null && fitted.zoom > maxZoom) fitted.copy(zoom = maxZoom) else fitted
             s.animateCamera(CameraUpdate(center = clamped.center, zoom = clamped.zoom - zoomOut), CameraAnimation.Ease.Standard)
